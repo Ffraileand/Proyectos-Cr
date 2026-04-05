@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html>
+<body>
+  <h1>Notas</h1>
+
+  <!-- Crear carpeta nueva -->
+  <input id="newFolderInput" placeholder="Nueva carpeta" />
+  <button id="addFolderBtn">Crear carpeta</button>
+
+  <!-- Selector de carpetas existentes -->
+  <select id="folderSelect"></select>
+
+  <!-- Input para nueva nota -->
+  <input id="noteInput" placeholder="Escribe tu nota aquí" />
+  <button onclick="addNote()">Guardar</button>
+
+  <ul id="list"></ul>
+
+  <script>
+    // Lista de carpetas (inicialmente solo General)
+    let folders = ['General'];
+
+    // Función para renderizar el selector de carpetas
+    function renderFolders() {
+      const select = document.getElementById('folderSelect');
+      select.innerHTML = '';
+      folders.forEach(f => {
+        const option = document.createElement('option');
+        option.value = f;
+        option.textContent = f;
+        select.appendChild(option);
+      });
+    }
+
+    // Crear carpeta nueva
+    document.getElementById('addFolderBtn').onclick = () => {
+      const input = document.getElementById('newFolderInput');
+      const folderName = input.value.trim();
+      if (folderName && !folders.includes(folderName)) {
+        folders.push(folderName);
+        renderFolders();
+        input.value = '';
+      }
+    };
+
+    // Inicializar carpetas
+    renderFolders();
+
+    // Cargar notas según carpeta
+    async function loadNotes() {
+      const folder = document.getElementById("folderSelect").value;
+      const res = await fetch(`http://localhost:3000/notes?folder=${folder}`);
+      const notes = await res.json();
+      const list = document.getElementById("list");
+      list.innerHTML = "";
+
+      notes.forEach(n => {
+        const li = document.createElement("li");
+        li.textContent = n.text + " ";
+
+        // Botón borrar
+        const delBtn = document.createElement("button");
+        delBtn.textContent = "Borrar";
+        delBtn.onclick = async () => {
+          await fetch(`http://localhost:3000/notes/${n.id}`, {
+            method: "DELETE"
+          });
+          loadNotes();
+        };
+
+        li.appendChild(delBtn);
+        list.appendChild(li);
+      });
+    }
+
+    // Añadir nota a la carpeta seleccionada
+    async function addNote() {
+      const input = document.getElementById("noteInput");
+      const folder = document.getElementById("folderSelect").value;
+      if (!input.value) return; // Evita notas vacías
+      await fetch("http://localhost:3000/notes", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({ text: input.value, folder })
+      });
+      input.value = "";
+      loadNotes();
+    }
+
+    // Recargar notas al cambiar de carpeta
+    document.getElementById("folderSelect").addEventListener("change", loadNotes);
+
+    // Cargar notas al iniciar
+    loadNotes();
+  </script>
+</body>
+</html>
